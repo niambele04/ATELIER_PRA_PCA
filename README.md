@@ -236,22 +236,42 @@ Quels sont les composants dont la perte entraîne une perte de données ?
 **Exercice 2 :**  
 Expliquez nous pourquoi nous n'avons pas perdu les données lors de la supression du PVC pra-data  
   
-*..Répondez à cet exercice ici..*
+*on n'a pas été sauvé par une protection de la donnée, mais par un effet de bord. le Pod occupait encore le PVC, ce qui a empêché Kubernetes de finaliser la suppression et donc d'exécuter le nettoyage physique. Si le Pod avait été arrêté avant la suppression du PVC, les données auraient été effacées définitivement.*
 
 **Exercice 3 :**  
 Quels sont les RTO et RPO de cette solution ?  
   
-*..Répondez à cet exercice ici..*
+*Dans le test réalisé : RPO environ 0, car les données ont survécu (grâce au finalizer qui a bloqué la suppression réelle du PVC).
+Dans le test : RTO très court (quelques secondes à 1-2 minutes) — le temps de recréer le Pod/PVC et de le laisser se rebinder au PV existant.
+*
 
 **Exercice 4 :**  
 Pourquoi cette solution (cet atelier) ne peux pas être utilisé dans un vrai environnement de production ? Que manque-t-il ?   
   
-*..Répondez à cet exercice ici..*
+*1. La "protection" des données est un accident, pas une garantie
+ 2. Aucune sauvegarde réelle hors du cluster
+ 3. Stockage mono-nœud, non répliqué
+ 4. k3d n'est pas fait pour la production
+ 5. Pas de site de secours / réplication géographique
+ 6. RTO/RPO non garantis, seulement observés dans un cas favorable
+ 7. Aucun monitoring ni alerting
+ 8. Aucun test de sinistre réaliste
+ il manque: redondance, sauvegarde externe, site de secours, et garanties testées plutôt qu'observées par chance.
+*
   
 **Exercice 5 :**  
 Proposez une archtecture plus robuste.   
   
-*..Répondez à cet exercice ici..*
+Site principal                          Site de secours (DR)
+   ┌─────────────────────────┐            ┌─────────────────────────┐
+   │  Cluster K8s multi-nœud  │            │  Cluster K8s multi-nœud │
+   │  + Longhorn (répliqué)   │  ──sync──▶ │  + Longhorn (répliqué)  │
+   │  + Monitoring            │  async     │  + Monitoring           │
+   └───────────┬─────────────┘            └─────────────────────────┘
+               │
+               ▼
+      Sauvegardes Velero
+      → Stockage objet externe (S3/MinIO)
 
 ---------------------------------------------------
 Séquence 6 : Ateliers  
