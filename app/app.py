@@ -88,6 +88,39 @@ def count():
 
     return jsonify(count=n)
 
+@app.get("/status")
+def status():
+    init_db()
+
+    # Nombre d'événements en base
+    conn = get_conn()
+    cur = conn.execute("SELECT COUNT(*) FROM events")
+    count = cur.fetchone()[0]
+    conn.close()
+
+    # Dernier backup dans /backup
+    backup_dir = os.getenv("BACKUP_DIR", "/backup")
+    last_backup_file = None
+    backup_age_seconds = None
+
+    if os.path.isdir(backup_dir):
+        backup_files = [
+            f for f in os.listdir(backup_dir)
+            if os.path.isfile(os.path.join(backup_dir, f))
+        ]
+        if backup_files:
+            backup_files.sort(
+                key=lambda f: os.path.getmtime(os.path.join(backup_dir, f))
+            )
+            last_backup_file = backup_files[-1]
+            mtime = os.path.getmtime(os.path.join(backup_dir, last_backup_file))
+            backup_age_seconds = int(datetime.now().timestamp() - mtime)
+    return jsonify(
+        count=count,
+        last_backup_file=last_backup_file,
+        backup_age_seconds=backup_age_seconds
+    )
+
 # ---------- Main ----------
 if __name__ == "__main__":
     init_db()
